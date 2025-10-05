@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Jobs</title>
+    <script src="shared.js"></script>
+    <style>
+      /* Reset & Base */
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        margin: 30px auto;
+        max-width: 700px;
+        background: #fdfdfd;
+        color: #222;
+        font-size: 17px;
+        line-height: 1.6;
+        padding: 0 15px;
+      }
+
+      h1 {
+        font-weight: 700;
+        font-size: 2.4rem;
+        margin-bottom: 30px;
+        color: #1a1a1a;
+        text-align: center;
+      }
+
+      /* Customer group container */
+      .customer-group {
+        border: 2px solid #2a52d8;
+        padding: 20px 25px;
+        margin-bottom: 28px;
+        border-radius: 12px;
+        box-shadow: 0 6px 14px rgb(42 82 216 / 0.12);
+        background: #f0f4ff;
+        transition: box-shadow 0.3s ease;
+      }
+      .customer-group:hover {
+        box-shadow: 0 10px 30px rgb(42 82 216 / 0.25);
+      }
+
+      .customer-group > h2 {
+        margin-top: 0;
+        font-size: 1.6rem;
+        font-weight: 700;
+        color: #254db0;
+        margin-bottom: 18px;
+        user-select: none;
+      }
+
+      /* Individual print job */
+      .job {
+        border: 1.5px solid #c5d0f9;
+        background: #ffffff;
+        border-radius: 10px;
+        padding: 18px 22px;
+        margin-bottom: 14px;
+        box-shadow: 0 6px 14px rgb(142 154 255 / 0.1);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        transition: box-shadow 0.3s ease;
+      }
+      .job:hover {
+        box-shadow: 0 10px 30px rgb(80 102 240 / 0.25);
+      }
+
+      /* Job details block */
+      .job > p {
+        margin: 4px 0;
+        flex: 1 1 150px;
+        min-width: 150px;
+        font-weight: 600;
+        color: #333;
+      }
+
+      /* Cost input */
+      input.cost-input {
+        width: 100px;
+        padding: 6px 10px;
+        font-size: 1rem;
+        border: 1.8px solid #9fb4f8;
+        border-radius: 10px;
+        box-shadow: 0 2px 6px rgb(159 180 248 / 0.3);
+        transition: all 0.3s ease;
+        box-sizing: border-box;
+      }
+      input.cost-input:focus {
+        border-color: #254db0;
+        box-shadow: 0 0 8px #254db0cc;
+        outline: none;
+      }
+
+      /* Buttons */
+      button {
+        background-color: #254db0;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 12px;
+        font-size: 1rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background-color 0.3s ease, box-shadow 0.2s ease;
+        box-shadow: 0 6px 14px rgb(37 77 176 / 0.4);
+        user-select: none;
+        min-width: 110px;
+        flex-shrink: 0;
+      }
+      button:hover:not(:disabled),
+      button:focus:not(:disabled) {
+        background-color: #1c3b91;
+        box-shadow: 0 10px 25px rgb(28 59 145 / 0.6);
+        outline: none;
+      }
+      button:active:not(:disabled) {
+        background-color: #152d75;
+        box-shadow: 0 4px 10px rgb(21 45 117 / 0.7);
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.5;
+        box-shadow: none;
+      }
+
+      /* Modal */
+      #modal {
+        display: none;
+        position: fixed;
+        z-index: 999;
+        padding-top: 25vh;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.4);
+        text-align: center;
+        backdrop-filter: blur(4px);
+      }
+      .modal-content {
+        background: white;
+        padding: 28px 24px;
+        display: inline-block;
+        border-radius: 14px;
+        max-width: 320px;
+        box-shadow: 0 8px 25px rgb(37 77 176 / 0.35);
+        user-select: none;
+      }
+      .modal-content p {
+        font-size: 1.1rem;
+        margin-bottom: 20px;
+        color: #254db0;
+        font-weight: 600;
+      }
+
+      /* Spacing buttons inside modal */
+      #modal button {
+        min-width: 100px;
+        margin: 0 10px;
+      }
+
+      /* Responsive */
+      @media (max-width: 600px) {
+        body {
+          margin: 20px 15px;
+          font-size: 18px;
+        }
+
+        h1 {
+          font-size: 2rem;
+          margin-bottom: 25px;
+        }
+
+        .customer-group {
+          padding: 16px 18px;
+          margin-bottom: 24px;
+        }
+
+        .customer-group > h2 {
+          font-size: 1.4rem;
+        }
+
+        .job {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 16px;
+          padding: 15px 18px;
+        }
+
+        .job > p {
+          flex: 1 1 100%;
+          min-width: auto;
+        }
+
+        input.cost-input {
+          width: 100%;
+          max-width: 100%;
+          font-size: 1rem;
+          padding: 10px 12px;
+        }
+
+        button {
+          width: 100%;
+          min-width: auto;
+          padding: 14px 0;
+          font-size: 1.15rem;
+        }
+
+        #modal .modal-content {
+          max-width: 90vw;
+          padding: 20px 16px;
+        }
+
+        #modal button {
+          width: 48%;
+          margin: 0 4% 0 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>New Job</h1>
+    <div id="queueContainer"></div>
+
+    <div id="modal">
+      <div class="modal-content">
+        <p id="modalMsg"></p>
+        <button id="confirmBillingBtn">Yes</button>
+        <button onclick="closeModal()">No</button>
+      </div>
+    </div>
+
+    <script>
+      let billingAmount = 0;
+      let lastJobCount = 0;
+
+      // New global to track grand total locally for instant updates
+      let currentGrandTotal = 0;
+
+      function showAlertModal(message) {
+        const modal = document.getElementById("modal");
+        const modalMsg = document.getElementById("modalMsg");
+        modalMsg.textContent = message;
+
+        // Hide confirm and cancel buttons
+        document.getElementById("confirmBillingBtn").style.display = "none";
+        // Add a new button for closing alert modal
+        let closeBtn = document.getElementById("modalCloseBtn");
+        if (!closeBtn) {
+          closeBtn = document.createElement("button");
+          closeBtn.id = "modalCloseBtn";
+          closeBtn.textContent = "OK";
+          closeBtn.onclick = closeModal;
+          document.querySelector(".modal-content").appendChild(closeBtn);
+        }
+        closeBtn.style.display = "inline-block";
+
+        modal.style.display = "block";
+      }
+
+      function showModal(message) {
+        document.getElementById("modalMsg").textContent = message;
+        document.getElementById("modal").style.display = "block";
+        // Show confirm and cancel buttons
+        document.getElementById("confirmBillingBtn").style.display =
+          "inline-block";
+        const closeBtn = document.getElementById("modalCloseBtn");
+        if (closeBtn) closeBtn.style.display = "none";
+      }
+
+      function closeModal() {
+        document.getElementById("modal").style.display = "none";
+      }
+
+      document.getElementById("confirmBillingBtn").onclick = function () {
+        clearTotal(() => {
+          closeModal();
+          showAlertModal(`₹${billingAmount} added to billing system.`);
+          billingAmount = 0;
+          loadJobs();
+        });
+      };
+
+      function createPrintURL(fileData) {
+        return new Promise((resolve, reject) => {
+          if (fileData.startsWith("data:")) {
+            fetch(fileData)
+              .then((res) => res.blob())
+              .then((blob) => {
+                const url = URL.createObjectURL(blob);
+                resolve(url);
+              })
+              .catch((err) => reject(err));
+          } else {
+            resolve(fileData);
+          }
+        });
+      }
+
+      function openFileInPrintWindow(job, btn) {
+        const win = window.open("", "_blank");
+
+        createPrintURL(job.fileData)
+          .then((url) => {
+            win.document.write(
+              "<html><head><title>Print</title></head><body style='margin:0;'>"
+            );
+
+            if (job.type === "application/pdf") {
+              win.document.write(
+                `<iframe src="${url}" style="width:100vw; height:100vh;" frameborder="0"></iframe>`
+              );
+            } else if (job.type.startsWith("image/")) {
+              win.document.write(
+                `<img src="${url}" style="max-width:100vw; height:auto; display:block; margin: 0 auto;" />`
+              );
+            } else {
+              win.document.write(`<p>Unsupported file type: ${job.type}</p>`);
+            }
+
+            win.document.write("</body></html>");
+            win.document.close();
+
+            win.onload = () => {
+              win.focus();
+              // win.print(); // Print disabled for safety
+              job.printed = true;
+              saveJob(job, () => {
+                if (btn) {
+                  btn.textContent = "Done";
+                  btn.disabled = true;
+                  btn.style.cursor = "default";
+                }
+                updateTotal(parseFloat(job.cost), () => {
+                  loadJobs();
+                  if (job.fileData.startsWith("data:")) {
+                    URL.revokeObjectURL(url);
+                  }
+                });
+              });
+            };
+          })
+          .catch((err) => {
+            showAlertModal("Failed to load file for printing.");
+            win.close();
+            console.error(err);
+          });
+      }
+
+      function printJob(id, cost, btn) {
+        getJob(id, (job) => {
+          openFileInPrintWindow(job, btn);
+        });
+      }
+
+      function updateGrandTotalDisplay(amount) {
+        const summary = document.querySelector(
+          "#queueContainer > div:last-child"
+        );
+        if (summary) {
+          const heading = summary.querySelector("h3");
+          const button = summary.querySelector("button");
+          heading.textContent = `Billing Total: ₹${amount}`;
+          button.disabled = amount === 0;
+          button.setAttribute(
+            "onclick",
+            `showModal('Add ₹${amount} to billing system?'); billingAmount = ${amount};`
+          );
+        }
+      }
+
+      // Adjust total locally for immediate update
+      function adjustTotal(oldCost, newCost, callback) {
+        currentGrandTotal = currentGrandTotal - oldCost + newCost;
+        setTotal(currentGrandTotal, () => {
+          updateGrandTotalDisplay(currentGrandTotal);
+          if (callback) callback();
+        });
+      }
+
+      function updateJobCost(jobId, newCostStr) {
+        const newCost = parseFloat(newCostStr);
+        if (isNaN(newCost) || newCost < 0) {
+          showAlertModal("Please enter a valid cost (0 or greater).");
+          loadJobs();
+          return;
+        }
+
+        getJob(jobId, (job) => {
+          if (!job) return;
+
+          const oldCost = parseFloat(job.cost) || 0;
+          job.cost = newCost;
+
+          saveJob(job, () => {
+            adjustTotal(oldCost, newCost, () => {
+              const jobDiv = document.querySelector(`div[data-id="${jobId}"]`);
+              if (jobDiv) {
+                const groupDiv = jobDiv.closest(".customer-group");
+                if (groupDiv) {
+                  const costInputs =
+                    groupDiv.querySelectorAll("input.cost-input");
+                  let groupTotal = 0;
+                  costInputs.forEach((input) => {
+                    const val = parseFloat(input.value);
+                    if (!isNaN(val)) groupTotal += val;
+                  });
+
+                  const header = groupDiv.querySelector("h2");
+                  if (header) {
+                    const customerName = header.textContent.split(" - ")[0];
+                    header.textContent = `${customerName} - ₹${groupTotal}`;
+                  }
+                }
+              }
+            });
+          });
+        });
+      }
+
+      function printJobWithCurrentCost(jobId, btn) {
+        const jobDiv = btn.closest(".job");
+        const costInput = jobDiv.querySelector("input.cost-input");
+        let cost = parseFloat(costInput.value);
+        if (isNaN(cost) || cost < 0) {
+          showAlertModal(
+            "Invalid cost. Please enter a valid number before printing."
+          );
+          return;
+        }
+        printJob(jobId, cost, btn);
+      }
+
+      function loadJobs(callback) {
+        getAllJobs((jobs) => {
+          const container = document.getElementById("queueContainer");
+          container.innerHTML = "";
+          lastJobCount = jobs.length;
+
+          getTotal((grandTotal) => {
+            // Initialize currentGrandTotal on load
+            currentGrandTotal = grandTotal;
+
+            if (!jobs.length) {
+              container.innerHTML = "<p>No jobs found.</p>";
+              const summary = document.createElement("div");
+              summary.innerHTML = `
+                <h3>Billing Total: ₹${grandTotal}</h3>
+                <button onclick="showModal('Add ₹${grandTotal} to billing system?'); billingAmount = ${grandTotal};" ${
+                grandTotal === 0 ? "disabled" : ""
+              }>Add to Billing</button>`;
+              container.appendChild(summary);
+              if (callback) callback();
+              return;
+            }
+
+            const grouped = jobs.reduce((acc, job) => {
+              if (!acc[job.customer]) acc[job.customer] = [];
+              acc[job.customer].push(job);
+              return acc;
+            }, {});
+
+            for (const customer in grouped) {
+              const group = grouped[customer];
+              const div = document.createElement("div");
+              div.className = "customer-group";
+
+              const total = group.reduce((sum, j) => sum + j.cost, 0);
+              div.innerHTML = `<h2>${customer} - ₹${total}</h2>`;
+
+              group.forEach((job) => {
+                const jobDiv = document.createElement("div");
+                jobDiv.className = "job";
+                jobDiv.setAttribute("data-id", job.id);
+
+                const isPrinted = job.printed === true;
+                const disabledAttr = isPrinted
+                  ? 'disabled style="cursor: default; opacity: 0.6;"'
+                  : "";
+
+                const buttonText = isPrinted ? "Done" : "Mark as Printed";
+
+                jobDiv.innerHTML = `
+  <p><strong>${job.name}</strong></p>
+  <p>Copies: ${job.copies}</p>
+  <p>Color: ${job.color ? "Yes" : "No"}</p>
+  <p>Paper Size: ${job.paperSize || "N/A"}</p>  <!-- NEW -->
+  <p>Cost: ₹ <input
+    class="cost-input"
+    type="number"
+    min="0"
+    value="${job.cost}"
+    onchange="updateJobCost('${job.id}', this.value)"
+  ></p>
+  <button onclick="printJobWithCurrentCost('${
+    job.id
+  }', this)" ${disabledAttr}>${buttonText}</button>
+  <button onclick="deleteJob('${job.id}', loadJobs)">Delete</button>
+`;
+
+                div.appendChild(jobDiv);
+              });
+
+              container.appendChild(div);
+            }
+
+            const summary = document.createElement("div");
+            summary.innerHTML = `
+              <h3>Billing Total: ₹${grandTotal}</h3>
+              <button onclick="showModal('Add ₹${grandTotal} to billing system?'); billingAmount = ${grandTotal};" ${
+              grandTotal === 0 ? "disabled" : ""
+            }>Add to Billing</button>`;
+            container.appendChild(summary);
+
+            if (callback) callback();
+          });
+        });
+      }
+
+      // Poll every 5 seconds for job changes
+      setInterval(() => {
+        getAllJobs((jobs) => {
+          if (jobs.length !== lastJobCount) {
+            loadJobs();
+          }
+        });
+      }, 5000);
+
+      openDB(() => {
+        loadJobs();
+      });
+    </script>
+  </body>
+</html>

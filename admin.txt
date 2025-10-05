@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Admin - Print Queue</title>
+    <script src="shared.js"></script>
+    <style>
+      .job {
+        border: 1px solid #ccc;
+        padding: 10px;
+        margin-bottom: 4px;
+        border-radius: 6px;
+      }
+      .customer-group {
+        border: 2px solid #444;
+        padding: 10px;
+        margin-bottom: 20px;
+        border-radius: 8px;
+      }
+      button {
+        margin: 5px 10px 5px 0;
+        padding: 5px 10px;
+        cursor: pointer;
+      }
+      #modal {
+        display: none;
+        position: fixed;
+        z-index: 999;
+        padding-top: 25vh;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.4);
+        text-align: center;
+      }
+      .modal-content {
+        background: white;
+        padding: 20px;
+        display: inline-block;
+        border-radius: 8px;
+        max-width: 300px;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.6;
+      }
+      input.cost-input {
+        width: 80px;
+        padding: 3px;
+        font-size: 1em;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Admin Print Queue</h1>
+    <div id="queueContainer"></div>
+
+    <div id="modal">
+      <div class="modal-content">
+        <p id="modalMsg"></p>
+        <button id="confirmBillingBtn">Yes</button>
+        <button onclick="closeModal()">No</button>
+      </div>
+    </div>
+
+    <script>
+      let billingAmount = 0;
+
+      function showModal(message) {
+        document.getElementById("modalMsg").textContent = message;
+        document.getElementById("modal").style.display = "block";
+      }
+
+      function closeModal() {
+        document.getElementById("modal").style.display = "none";
+      }
+
+      document.getElementById("confirmBillingBtn").onclick = function () {
+        clearTotal(() => {
+          closeModal();
+          alert(`₹${billingAmount} added to billing system.`);
+          billingAmount = 0;
+          loadJobs();
+        });
+      };
+
+      // Helper function to open file safely for printing using Blob URLs
+      function openFileInPrintWindow(job, btn) {
+        const win = window.open("", "_blank");
+
+        // If fileData is a data URL, convert to Blob and create object URL
+        if (job.fileData.startsWith("data:")) {
+          fetch(job.fileData)
+            .then((res) => res.blob())
+            .then((blob) => {
+              const url = URL.createObjectURL(blob);
+              win.document.write(
+                "<html><head><title>Print</title></head><body style='margin:0;'>"
+              );
+              if (job.type === "application/pdf") {
+                win.document.write(
+                  `<iframe src="${url}" style="width:100vw; height:100vh;" frameborder="0"></iframe>`
+                );
+              } else if (job.type.startsWith("image/")) {
+                win.document.write(
+                  `<img src="${url}" style="max-width:100vw; height:auto; display:block; margin: 0 auto;" />`
+                );
+              } else {
+                win.document.write(`<p>Unsupported file type: ${job.type}</p>`);
+              }
+              win.document.write("</body></html>");
+              win.document.close();
+              win.focus();
+
+              // Wait longer for large files to load fully
+              setTimeout(() => {
+                win.print();
+
+                // Mark printed and update UI
+                job.printed = true;
+                saveJob(job, () => {
+                  if (btn) {
+                    btn.textContent = "Done";
+                    btn.disabled = true;
+                    btn.style.cursor = "default";
+                  }
+                  updateTotal(parseFloat(job.cost), () => {
+                    loadJobs();
+                    URL.revokeObjectURL(url); // Free memory
+                  });
+                });
+              }, 1500);
+            })
+            .catch((err) => {
+              alert("Failed to load file for printing.");
+              win.close();
+              console.error(err);
+            });
+        } else {
+          // If fileData is already a URL, just load normally
+          win.document.write(
+            "<html><head><title>Print</title></head><body style='margin:0;'>"
+          );
+          if (job.type === "application/pdf") {
+            win.document.write(
+              `<iframe src="${job.fileData}" style="width:100vw; height:100vh;" frameborder="0"></iframe>`
+            );
+          } else if (job.type.startsWith("image/")) {
+            win.document.write(
+              `<img src="${job.fileData}" style="max-width:100vw; height:auto; display:block; margin: 0 auto;" />`
+            );
+          } else {
+            win.document.write(`<p>Unsupported file type: ${job.type}</p>`);
+          }
+          win.document.write("</body></html>");
+          win.document.close();
+          win.focus();
+
+          setTimeout(() => {
+            win.print();
+
+            job.printed = true;
+            saveJob(job, () => {
+              if (btn) {
+                btn.textContent = "Done";
+                btn.disabled = true;
+                btn.style.cursor = "default";
+              }
+              updateTotal(parseFloat(job.cost), () => {
+                loadJobs();
+              });
+            });
+          }, 1500);
+        }
+      }
+
+      function printJob(id, cost, btn) {
+        getJob(id, (job) => {
+          openFileInPrintWindow(job, btn);
+        });
+      }
+
+      // New function to update job cost when edited
+      function updateJobCost(jobId, newCostStr) {
+        const newCost = parseFloat(newCostStr);
+        if (isNaN(newCost) || newCost < 0) {
+          alert("Please enter a valid cost (0 or greater).");
+          loadJobs(); // reset input to original value
+          return;
+        }
+
+        getJob(jobId, (job) => {
+          if (!job) return;
+
+          job.cost = newCost;
+
+          saveJob(job, () => {
+            // After saving, reload jobs to update totals
+            loadJobs();
+          });
+        });
+      }
+
+      // New helper function: print using current cost from input field
+      function printJobWithCurrentCost(jobId, btn) {
+        const jobDiv = btn.closest(".job");
+        const costInput = jobDiv.querySelector("input.cost-input");
+        let cost = parseFloat(costInput.value);
+        if (isNaN(cost) || cost < 0) {
+          alert("Invalid cost. Please enter a valid number before printing.");
+          return;
+        }
+        printJob(jobId, cost, btn);
+      }
+
+      function loadJobs() {
+        getAllJobs((jobs) => {
+          const container = document.getElementById("queueContainer");
+          container.innerHTML = "";
+
+          getTotal((grandTotal) => {
+            if (!jobs.length) {
+              container.innerHTML = "<p>No jobs found.</p>";
+              // Show grand total even when no jobs
+              const summary = document.createElement("div");
+              summary.innerHTML = `
+                <h3>Billing Total: ₹${grandTotal}</h3>
+                <button onclick="showModal('Add ₹${grandTotal} to billing system?'); billingAmount = ${grandTotal};" ${
+                grandTotal === 0 ? "disabled" : ""
+              }>Add to Billing</button>
+              `;
+              container.appendChild(summary);
+              return;
+            }
+
+            const grouped = jobs.reduce((acc, job) => {
+              if (!acc[job.customer]) acc[job.customer] = [];
+              acc[job.customer].push(job);
+              return acc;
+            }, {});
+
+            for (const customer in grouped) {
+              const group = grouped[customer];
+              const div = document.createElement("div");
+              div.className = "customer-group";
+
+              const total = group.reduce((sum, j) => sum + j.cost, 0);
+
+              div.innerHTML = `<h2>${customer} - ₹${total}</h2>`;
+
+              group.forEach((job) => {
+                const jobDiv = document.createElement("div");
+                jobDiv.className = "job";
+
+                // Disable print button if job is printed
+                const isPrinted = job.printed === true;
+                const disabledAttr = isPrinted
+                  ? 'disabled style="cursor: default; opacity: 0.6;"'
+                  : "";
+
+                const buttonText = isPrinted ? "Done" : "Print";
+
+                jobDiv.innerHTML = `
+                  <p><strong>${job.name}</strong></p>
+                  <p>Copies: ${job.copies}</p>
+                  <p>Color: ${job.color ? "Yes" : "No"}</p>
+                  <p>Cost: ₹<input
+                    class="cost-input"
+                    type="number"
+                    min="0"
+                    value="${job.cost}"
+                    onchange="updateJobCost('${job.id}', this.value)"
+                    ${isPrinted ? "disabled" : ""}
+                  ></p>
+                  <button onclick="printJobWithCurrentCost('${
+                    job.id
+                  }', this)" ${disabledAttr}>${buttonText}</button>
+                  <button onclick="deleteJob('${
+                    job.id
+                  }', loadJobs)">Delete</button>
+                `;
+                div.appendChild(jobDiv);
+              });
+
+              container.appendChild(div);
+            }
+
+            // Show grand total always, disable add to billing only if total = 0
+            const summary = document.createElement("div");
+            summary.innerHTML = `
+              <h3>Billing Total: ₹${grandTotal}</h3>
+              <button onclick="showModal('Add ₹${grandTotal} to billing system?'); billingAmount = ${grandTotal};" ${
+              grandTotal === 0 ? "disabled" : ""
+            }>Add to Billing</button>
+            `;
+            container.appendChild(summary);
+          });
+        });
+      }
+
+      openDB(() => {
+        loadJobs();
+      });
+    </script>
+  </body>
+</html>
